@@ -574,7 +574,7 @@ function chMo(d){const [yr,mo]=_fm.split('-').map(Number);let nm=mo+d,ny=yr;if(n
 function rVoz(){
   const el=document.getElementById('s-vozila');
   const insT=db.insurances.reduce((a,i)=>a+parseFloat(i.premium||0),0);
-  const allIns=[...db.insurances].filter(i=>daysTo(i.to)>=-1).sort((a,b)=>daysTo(a.to)-daysTo(b.to));
+  const allIns=[...db.insurances].filter(i=>i.type!=='Vinjeta'&&daysTo(i.to)>=-1).sort((a,b)=>daysTo(a.to)-daysTo(b.to));
   const ni=allIns[0];
   const nd=ni?daysTo(ni.to):null;
   const nextSvc=[...db.services].filter(s=>s.nextDate).sort((a,b)=>daysTo(a.nextDate)-daysTo(b.nextDate))[0];
@@ -599,7 +599,7 @@ function rVoz(){
   // vozila cards
   h+=`<div class="sub-l">Vozila</div><div class="cards">`;
   db.vehicles.forEach(v=>{
-    const vi=[...db.insurances].filter(i=>i.vehicleId===v.id&&daysTo(i.to)>=-1).sort((a,b)=>daysTo(a.to)-daysTo(b.to))[0];
+    const vi=[...db.insurances].filter(i=>i.vehicleId===v.id&&i.type!=='Vinjeta'&&daysTo(i.to)>=-1).sort((a,b)=>daysTo(a.to)-daysTo(b.to))[0];
     const vs=[...db.services].filter(s=>s.vehicleId===v.id).sort((a,b)=>new Date(b.date)-new Date(a.date))[0];
     const insD=vi?daysTo(vi.to):null;
     const insC=insD!==null&&insD<=60?'var(--amber)':insD!==null&&insD<0?'var(--red)':'var(--text2)';
