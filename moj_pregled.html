@@ -119,6 +119,33 @@ main{max-width:1080px;margin:0 auto;padding:1.75rem 1.75rem 5rem}
 .bar-in{background:var(--green-bg);height:100%;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:var(--green);transition:width .4s}
 ::-webkit-scrollbar{width:5px}::-webkit-scrollbar-track{background:var(--bg)}::-webkit-scrollbar-thumb{background:var(--bg4);border-radius:3px}
 footer{text-align:center;padding:2rem;font-size:12px;color:var(--text3);border-top:1px solid var(--border)}
+
+/* MOBILE */
+@media(max-width:640px){
+  nav{padding:0 1rem;height:52px}
+  .nav-logo{font-size:14px}
+  .nav-date{display:none}
+  .nav-links{display:none}
+  main{padding:1rem 1rem 6rem}
+  .tabs{gap:0;overflow-x:auto;flex-wrap:nowrap;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding-bottom:2px}
+  .tabs::-webkit-scrollbar{display:none}
+  .tab{white-space:nowrap;padding:8px 12px;font-size:12px}
+  .stats{grid-template-columns:1fr 1fr;gap:8px;margin-bottom:1.25rem}
+  .stat{padding:.75rem .875rem}
+  .sv{font-size:18px}
+  .cards{grid-template-columns:1fr;gap:10px}
+  .hdr{flex-wrap:wrap;gap:8px}
+  .htitle{font-size:17px}
+  /* Tabele — horizontalni scroll */
+  .tbl{overflow-x:auto;-webkit-overflow-scrolling:touch}
+  .th,.tr{min-width:480px}
+  /* Modali */
+  .md{padding:1.25rem;width:100%;max-height:92vh;border-radius:var(--r) var(--r) 0 0}
+  .mo{align-items:flex-end}
+  .g2{grid-template-columns:1fr}
+  /* Finance mesečni prikaz */
+  .bar-wrap{height:22px}
+}
 </style>
 </head>
 <body>
