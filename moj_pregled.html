@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/tabler-icons.min.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.60.0/dist/tabler-icons.min.css">
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
 :root{
@@ -173,6 +173,12 @@ nav{background:rgba(10,12,26,.5);backdrop-filter:blur(22px) saturate(170%);-webk
 ::-webkit-scrollbar-track{background:transparent}::-webkit-scrollbar-thumb{background:rgba(255,255,255,.18)}
 footer{border-top:1px solid var(--border);background:rgba(255,255,255,.02)}
 @media(prefers-reduced-motion:reduce){body::before,.dot,.sec.on{animation:none}.stat,.card{transition:none}.stat:hover,.card:hover{transform:none}}
+
+/* ===== OUTLINE ICONS (Tabler, enobarvne) ===== */
+.ti{font-size:1.08em;line-height:1;vertical-align:-.14em;font-weight:400;font-style:normal;color:inherit}
+.hicon{color:#d6e2ff}
+.hicon .ti{font-size:1.05em}
+.tab .ti{font-size:1.25em;vertical-align:-.2em;opacity:.95}
 
 /* MOBILE */
 @media(max-width:640px){
@@ -1384,5 +1390,32 @@ init();
   <div class="mf"><button class="bc" onclick="cm('mo-biz-inv')">Prekliči</button><button class="bs" onclick="saveBizInv()">Shrani</button></div>
 </div></div>
 
+<script>
+/* Emoji → enobarvne outline ikone (Tabler). Teče ob vsakem izrisu. */
+(function(){
+  const MAP={'💰':'wallet','🚗':'car','🏠':'home','💳':'credit-card','🧾':'receipt','🏪':'building-store','🔧':'tool','🔨':'hammer','📡':'wifi','🖨':'printer','🎬':'movie','🎵':'music','📺':'device-tv','🛡':'shield-check','☁':'cloud','💪':'barbell','📂':'folder-open','⚠':'alert-triangle','⚡':'bolt','📅':'calendar','🤖':'robot','🎨':'palette','🍎':'brand-apple','📦':'package','✨':'sparkles','🖌':'brush','💻':'device-laptop','⚙':'settings','🎮':'device-gamepad-2','📚':'books','🔒':'lock','🎉':'confetti','🔥':'flame','📈':'trending-up','🚀':'rocket','✈':'plane','💍':'diamond'};
+  const RX=/(\p{Extended_Pictographic})\uFE0F?/gu;
+  const SKIP={SCRIPT:1,STYLE:1,TEXTAREA:1,INPUT:1,OPTION:1,SELECT:1,TITLE:1};
+  function conv(root){
+    const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT,{acceptNode(n){
+      if(n.parentNode&&SKIP[n.parentNode.nodeName])return NodeFilter.FILTER_REJECT;
+      RX.lastIndex=0;return RX.test(n.nodeValue)?NodeFilter.FILTER_ACCEPT:NodeFilter.FILTER_REJECT;}});
+    const list=[];while(w.nextNode())list.push(w.currentNode);
+    list.forEach(n=>{
+      const t=n.nodeValue;let last=0,hit=false;const f=document.createDocumentFragment();
+      t.replace(RX,(m,g,off)=>{
+        const name=MAP[g];if(!name)return m;
+        hit=true;if(off>last)f.appendChild(document.createTextNode(t.slice(last,off)));
+        const i=document.createElement('i');i.className='ti ti-'+name;f.appendChild(i);last=off+m.length;return m;});
+      if(!hit)return;
+      if(last<t.length)f.appendChild(document.createTextNode(t.slice(last)));
+      n.parentNode.replaceChild(f,n);
+    });
+  }
+  const mo=new MutationObserver(()=>{mo.disconnect();try{conv(document.body)}finally{mo.observe(document.body,{childList:true,subtree:true})}});
+  conv(document.body);
+  mo.observe(document.body,{childList:true,subtree:true});
+})();
+</script>
 </body>
 </html>
