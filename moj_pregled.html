@@ -574,117 +574,69 @@ function rFin(){
     const now=new Date();
 
     function getSlice(n){
-      // build last N calendar months
+      const k=Math.max(n,2);
       const months=[];
-      for(let i=n-1;i>=0;i--){
-        const d=new Date(now.getFullYear(),now.getMonth()-i,1);
-        months.push(d.toISOString().slice(0,7));
-      }
+      for(let i=k-1;i>=0;i--){const d=new Date(now.getFullYear(),now.getMonth()-i,1);months.push(d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'))}
       return months.map(m=>{
-        const f=allFin.find(x=>x.month===m);
-        if(!f)return null;
-        const inc=parseFloat(f.salary||0)+parseFloat(f.extra||0);
-        const sav=parseFloat(f.savedThisMonth||0);
-        const check=parseFloat(f.checking||0);
-        const rev=parseFloat(f.revolut||0);
-        const cc=parseFloat(f.creditCard||0);
-        const rem=Math.max(check+rev-cc,0);
-        const out=Math.max(inc-sav-rem,0);
-        const lbl=MN[parseInt(m.slice(5,7))-1].slice(0,3);
-        return{m,label:lbl,inc,out,sav,rem,extra:parseFloat(f.extra||0)};
+        const f=allFin.find(x=>x.month===m);if(!f)return null;
+        const chk=parseFloat(f.checking||0),sav=parseFloat(f.savings||0),rev=parseFloat(f.revolut||0),cc=parseFloat(f.creditCard||0);
+        return{m,label:MN[parseInt(m.slice(5,7))-1].slice(0,3),chk,sav,rev,cc,net:chk+sav+rev-cc,inc:parseFloat(f.salary||0)+parseFloat(f.extra||0),extra:parseFloat(f.extra||0)};
       }).filter(Boolean);
     }
-
-    function eu(v){return Math.round(v).toLocaleString('sl-SI')+' €';}
-
+    function eu(v){return Math.round(v).toLocaleString('sl-SI')+' €';}
+    function sg(v){return (v>0?'+':v<0?'−':'')+eu(Math.abs(v))}
     function renderTiles(slice,el){
-      const t=slice.reduce((a,d)=>({inc:a.inc+d.inc,out:a.out+d.out,sav:a.sav+d.sav,rem:a.rem+d.rem}),{inc:0,out:0,sav:0,rem:0});
-      const tile=(label,val,col,bg,border)=>`
-        <div style="background:${bg};border:1px solid ${border};border-radius:11px;padding:11px 12px 10px;text-align:center">
-          <div style="font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.07em;color:var(--text3);margin-bottom:5px">${label}</div>
-          <div style="font-size:17px;font-weight:700;color:${col};letter-spacing:-.03em;font-variant-numeric:tabular-nums">${eu(val)}</div>
-        </div>`;
+      const l=slice[slice.length-1],f=slice[0],ch=l.net-f.net;
+      const tile=(label,val,col,bg,border)=>`<div style="background:${bg};border:1px solid ${border};border-radius:11px;padding:11px 12px 10px;text-align:center"><div style="font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.07em;color:var(--text3);margin-bottom:5px">${label}</div><div style="font-size:17px;font-weight:700;color:${col};letter-spacing:-.03em;font-variant-numeric:tabular-nums">${val}</div></div>`;
       el.innerHTML=
-        tile('Prihodki',t.inc,'var(--green)','rgba(0,224,138,0.06)','rgba(0,224,138,0.2)')+
-        tile('Odhodki',t.out,'var(--red)','rgba(255,69,96,0.06)','rgba(255,69,96,0.2)')+
-        tile('Varčevanje',t.sav,'var(--blue)','rgba(61,139,255,0.06)','rgba(61,139,255,0.2)')+
-        tile('Preostanek',t.rem,'var(--text)','var(--bg3)','var(--border2)');
+        tile('Neto stanje',eu(l.net),l.net<0?'var(--red)':'var(--text)','var(--bg3)','var(--border2)')+
+        tile('Sprememba',sg(ch),ch<0?'var(--red)':'var(--green)',ch<0?'rgba(255,69,96,0.06)':'rgba(0,224,138,0.06)',ch<0?'rgba(255,69,96,0.2)':'rgba(0,224,138,0.2)')+
+        tile('Varčevanje',eu(l.sav),'var(--blue)','rgba(61,139,255,0.06)','rgba(61,139,255,0.2)')+
+        tile('KK dolg',l.cc>0?'−'+eu(l.cc):'0 €',l.cc>0?'var(--red)':'var(--green)','rgba(255,69,96,0.06)','rgba(255,69,96,0.2)');
     }
-
     function drawChart(slice,svgEl){
       const W=svgEl.parentElement.offsetWidth||600;
-      const padL=44,padR=14,padT=54,padB=34;
-      const lineH=44,barH=112,sep=14;
-      const innerW=W-padL-padR;
-      const H=padT+lineH+sep+barH+padB;
-      const maxInc=Math.max(...slice.map(d=>d.inc),1);
-      const maxBar=Math.max(...slice.map(d=>d.out+d.sav+Math.max(d.rem,0)),1);
-      const n=slice.length;
-      const groupW=innerW/n;
-      const barW=Math.min(groupW*0.52,44);
-      const r=4;
-
-      // grid
-      let g='',yl='';
-      const step=Math.ceil(maxBar/4/100)*100||500;
-      for(let v=0;v<=maxBar*1.08;v+=step){
-        const y=padT+lineH+sep+barH-(v/maxBar)*barH;
-        if(y<padT+lineH+sep)break;
-        g+=`<line x1="${padL}" x2="${W-padR}" y1="${y.toFixed(1)}" y2="${y.toFixed(1)}" stroke="rgba(255,255,255,.04)" stroke-width="1"/>`;
-        const lbl=v>=1000?(v/1000).toFixed(v%1000===0?0:1)+'k':v;
-        yl+=`<text x="${padL-5}" y="${(y+4).toFixed(1)}" text-anchor="end" fill="#4a4f5a" font-size="9" font-family="monospace">${lbl}€</text>`;
+      const padL=48,padR=18,padT=30,padB=34,plotH=170;
+      const H=padT+plotH+padB,innerW=W-padL-padR,n=slice.length;
+      const vals=slice.map(d=>d.net);
+      let mn=Math.min(0,...vals),mx=Math.max(...vals,1);
+      const rng=mx-mn;mn-=rng*0.08;mx+=rng*0.12;
+      const Y=v=>padT+plotH-((v-mn)/(mx-mn))*plotH;
+      const X=i=>n===1?padL+innerW/2:padL+(innerW*(i+0.5))/n;
+      let g='';
+      const step=Math.max(500,Math.ceil((mx-mn)/4/500)*500);
+      for(let v=Math.ceil(mn/step)*step;v<=mx;v+=step){
+        const y=Y(v);
+        g+=`<line x1="${padL}" x2="${W-padR}" y1="${y.toFixed(1)}" y2="${y.toFixed(1)}" stroke="rgba(255,255,255,${v===0?.16:.05})" stroke-width="1" ${v===0?'stroke-dasharray="4 4"':''}/><text x="${padL-6}" y="${(y+3.5).toFixed(1)}" text-anchor="end" fill="#6b7280" font-size="9.5" font-family="monospace">${Math.abs(v)>=1000?(v/1000).toFixed(v%1000===0?0:1)+'k':v}€</text>`;
       }
-
-      // bars + line
-      let bars='',lpts=[],hits='';
-      const aBase=padT+lineH;
-      slice.forEach((d,i)=>{
-        const cx=padL+i*groupW+groupW/2;
-        const bx=cx-barW/2;
-        const yBase=padT+lineH+sep+barH;
-        const sc=v=>(Math.min(v,maxBar)/maxBar)*barH;
-        const hO=sc(d.out),hS=sc(d.sav),hR=sc(Math.max(d.rem,0));
-        if(hO>0.5)bars+=`<rect x="${bx.toFixed(1)}" y="${(yBase-hO).toFixed(1)}" width="${barW}" height="${hO.toFixed(1)}" fill="#e85555" opacity=".82" rx="${Math.min(r,hO/2).toFixed(1)}"/>`;
-        if(hS>0.5)bars+=`<rect x="${bx.toFixed(1)}" y="${(yBase-hO-hS).toFixed(1)}" width="${barW}" height="${hS.toFixed(1)}" fill="#3d8bff" opacity=".88" rx="${Math.min(r,hS/2).toFixed(1)}"/>`;
-        if(hR>0.5)bars+=`<rect x="${bx.toFixed(1)}" y="${(yBase-hO-hS-hR).toFixed(1)}" width="${barW}" height="${hR.toFixed(1)}" fill="#34c98a" opacity=".88" rx="${Math.min(r,hR/2).toFixed(1)}"/>`;
-        bars+=`<text x="${cx.toFixed(1)}" y="${(H-padB+15).toFixed(1)}" text-anchor="middle" fill="#4a4f5a" font-size="10.5">${d.label}</text>`;
-        if(d.extra>0)bars+=`<text x="${cx.toFixed(1)}" y="${(H-padB+26).toFixed(1)}" text-anchor="middle" fill="#ffb800" font-size="8.5" font-style="italic">+reg.</text>`;
-        const ly=padT+lineH-(d.inc/maxInc)*(lineH-6);
-        lpts.push({x:cx,y:ly,inc:d.inc});
-        hits+=`<rect x="${(padL+i*groupW).toFixed(1)}" y="${padT}" width="${groupW.toFixed(1)}" height="${(lineH+sep+barH+10).toFixed(1)}" fill="transparent" onmouseenter="finTip(event,${i})" onmouseleave="finTipOff()"/>`;
+      const pts=slice.map((d,i)=>({x:X(i),y:Y(d.net),d}));
+      const poly=pts.map(q=>q.x.toFixed(1)+','+q.y.toFixed(1)).join(' ');
+      const y0=Y(Math.max(mn,0)).toFixed(1);
+      const area=pts[0].x.toFixed(1)+','+y0+' '+poly+' '+pts[n-1].x.toFixed(1)+','+y0;
+      let svg=`<defs><linearGradient id="fcg" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="rgba(0,212,255,.30)"/><stop offset="100%" stop-color="rgba(0,212,255,.02)"/></linearGradient></defs>`+g+
+        `<polygon points="${area}" fill="url(#fcg)"/><polyline points="${poly}" fill="none" stroke="#00d4ff" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>`;
+      let hits='';
+      pts.forEach((q,i)=>{
+        const d=q.d,neg=d.net<0;
+        svg+=`<circle cx="${q.x.toFixed(1)}" cy="${q.y.toFixed(1)}" r="4.5" fill="#03060c" stroke="${neg?'#ff4560':'#00d4ff'}" stroke-width="2"/>
+        <text x="${q.x.toFixed(1)}" y="${(q.y-11).toFixed(1)}" text-anchor="middle" fill="${neg?'#ff4560':'#e6f1ff'}" font-size="10" font-family="monospace">${eu(d.net)}</text>
+        <text x="${q.x.toFixed(1)}" y="${(H-padB+16).toFixed(1)}" text-anchor="middle" fill="#6b7280" font-size="10.5">${d.label}</text>`;
+        if(d.extra>0)svg+=`<text x="${q.x.toFixed(1)}" y="${(H-padB+27).toFixed(1)}" text-anchor="middle" fill="#ffb800" font-size="8.5" font-style="italic">+reg.</text>`;
+        hits+=`<rect x="${(q.x-innerW/n/2).toFixed(1)}" y="${padT}" width="${(innerW/n).toFixed(1)}" height="${plotH}" fill="transparent" onmouseenter="finTip(event,${i})" onmouseleave="finTipOff()"/>`;
       });
-
-      const poly=lpts.map(p=>`${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
-      const area=`${lpts[0].x.toFixed(1)},${aBase} `+poly+` ${lpts[lpts.length-1].x.toFixed(1)},${aBase}`;
-      const lineSvg=`<defs><linearGradient id="fcg" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="rgba(240,240,240,.1)"/><stop offset="100%" stop-color="rgba(240,240,240,.01)"/></linearGradient></defs>
-        <polygon points="${area}" fill="url(#fcg)"/>
-        <polyline points="${poly}" fill="none" stroke="rgba(240,240,240,.38)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
-        ${lpts.map(p=>`<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="3.5" fill="var(--bg2)" stroke="rgba(240,240,240,.5)" stroke-width="1.8"/>
-        <text x="${p.x.toFixed(1)}" y="${(p.y-9).toFixed(1)}" text-anchor="middle" fill="rgba(240,240,240,.55)" font-size="9.5" font-family="monospace">${eu(p.inc)}</text>`).join('')}`;
-      const sepLine=`<line x1="${padL}" x2="${W-padR}" y1="${(padT+lineH+sep/2).toFixed(1)}" y2="${(padT+lineH+sep/2).toFixed(1)}" stroke="rgba(255,255,255,.055)" stroke-width="1" stroke-dasharray="3 4"/>`;
-
-      svgEl.setAttribute('viewBox',`0 0 ${W} ${H}`);
-      svgEl.style.height=H+'px';
-      svgEl.innerHTML=g+yl+lineSvg+sepLine+bars+hits;
-      window._fcs=slice;window._fcg={padL,padT,groupW,lineH,sep,barH,W,H};
+      svgEl.setAttribute('viewBox',`0 0 ${W} ${H}`);svgEl.style.height=H+'px';
+      svgEl.innerHTML=svg+hits;
+      window._fcs=slice;window._fcg={padL,padT,groupW:innerW/n,plotH,W,H,X};
     }
-
     window.finTip=function(e,i){
-      const d=window._fcs[i];const g=window._fcg;
-      const tip=document.getElementById('fc-tip');
-      const wrap=tip.parentElement;
-      const wRect=wrap.getBoundingClientRect();
-      const cx=g.padL+i*g.groupW+g.groupW/2;
-      tip.innerHTML=`<div style="font-weight:700;margin-bottom:8px;font-size:12px;letter-spacing:-.02em;color:#f2f3f5">${d.label} ${d.m.slice(0,4)}${d.extra?` <span style="color:#ffb800;font-size:10px;font-weight:500">+${Math.round(d.extra).toLocaleString('sl-SI')}€ reg.</span>`:''}</div>
-        <div style="display:flex;justify-content:space-between;gap:20px;padding:2px 0"><span style="color:#555d6e;font-size:11px">Prihodki</span><span style="font-variant-numeric:tabular-nums;font-weight:600;color:#00e08a;font-size:12px">${eu(d.inc)}</span></div>
-        <div style="display:flex;justify-content:space-between;gap:20px;padding:2px 0"><span style="color:#555d6e;font-size:11px">Odhodki</span><span style="font-variant-numeric:tabular-nums;font-weight:600;color:#ff4560;font-size:12px">${eu(d.out)}</span></div>
-        <div style="display:flex;justify-content:space-between;gap:20px;padding:2px 0"><span style="color:#555d6e;font-size:11px">Varčevanje</span><span style="font-variant-numeric:tabular-nums;font-weight:600;color:#3d8bff;font-size:12px">${eu(d.sav)}</span></div>
-        <div style="display:flex;justify-content:space-between;gap:20px;padding:2px 0"><span style="color:#555d6e;font-size:11px">Preostanek</span><span style="font-variant-numeric:tabular-nums;font-weight:600;color:#f2f3f5;font-size:12px">${eu(d.rem)}</span></div>`;
+      const d=window._fcs[i],g=window._fcg,tip=document.getElementById('fc-tip'),wRect=tip.parentElement.getBoundingClientRect();
+      const row=(l,v,c)=>`<div style="display:flex;justify-content:space-between;gap:20px;padding:2px 0"><span style="color:#8b93a3;font-size:11px">${l}</span><span style="font-variant-numeric:tabular-nums;font-weight:600;color:${c};font-size:12px">${v}</span></div>`;
+      tip.innerHTML=`<div style="font-weight:700;margin-bottom:8px;font-size:12px;color:#f2f3f5">${d.label} ${d.m.slice(0,4)}</div>`+
+        row('TRR',eu(d.chk),'#f2f3f5')+row('Varčevanje',eu(d.sav),'#3d8bff')+row('Revolut',eu(d.rev),'#f2f3f5')+row('KK dolg',d.cc?'−'+eu(d.cc):'0 €','#ff4560')+
+        `<div style="border-top:1px solid var(--border2);margin-top:5px;padding-top:5px">${row('Neto',eu(d.net),d.net<0?'#ff4560':'#00d4ff')}${row('Prihodki meseca',eu(d.inc),'#00e08a')}</div>`;
       tip.style.opacity='1';
-      const tipH=tip.offsetHeight||104;
-      const yMid=g.padT+g.lineH+g.sep+g.barH/2;
-      let left=cx-91;left=Math.max(0,Math.min(left,wRect.width-182));
-      tip.style.left=left+'px';tip.style.top=(yMid-tipH/2)+'px';
+      let left=g.X(i)-91;left=Math.max(0,Math.min(left,wRect.width-182));
+      tip.style.left=left+'px';tip.style.top=(g.padT+4)+'px';
     };
     window.finTipOff=function(){document.getElementById('fc-tip').style.opacity='0';};
 
@@ -703,7 +655,7 @@ function rFin(){
     h+=`<div class="card" style="margin-bottom:1.25rem">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:18px;flex-wrap:wrap;gap:8px">
         <div>
-          <div style="font-size:16px;font-weight:700;letter-spacing:-.03em;color:var(--text)">Finančni pregled</div>
+          <div style="font-size:16px;font-weight:700;letter-spacing:-.03em;color:var(--text)">Neto stanje</div>
           <div style="font-size:12px;color:var(--text3);margin-top:2px;font-weight:400" id="fc-sub">Zadnji 3 meseci</div>
         </div>
         <div style="display:flex;gap:3px;background:var(--bg3);border-radius:10px;padding:3px;border:1px solid var(--border2)">
@@ -718,12 +670,7 @@ function rFin(){
         <svg id="fc-svg" style="width:100%;display:block;overflow:visible"></svg>
         <div id="fc-tip" style="position:absolute;background:var(--bg4);border:1px solid var(--border2);border-radius:9px;padding:9px 13px;font-size:11px;pointer-events:none;opacity:0;transition:opacity .12s;white-space:nowrap;z-index:20;box-shadow:0 4px 16px rgba(0,0,0,.4)"></div>
       </div>
-      <div style="display:flex;gap:16px;margin-top:14px;flex-wrap:wrap;justify-content:center">
-        <span style="display:flex;align-items:center;gap:6px;font-size:11px;font-weight:500;color:var(--text2)"><span style="width:20px;height:2px;border-radius:1px;background:#00e08a;display:inline-block"></span>Prihodki</span>
-        <span style="display:flex;align-items:center;gap:6px;font-size:11px;font-weight:500;color:var(--text2)"><span style="width:10px;height:10px;border-radius:3px;background:#ff4560;display:inline-block"></span>Odhodki</span>
-        <span style="display:flex;align-items:center;gap:6px;font-size:11px;font-weight:500;color:var(--text2)"><span style="width:10px;height:10px;border-radius:3px;background:#3d8bff;display:inline-block"></span>Varčevanje</span>
-        <span style="display:flex;align-items:center;gap:6px;font-size:11px;font-weight:500;color:var(--text2)"><span style="width:10px;height:10px;border-radius:3px;background:#34c98a;display:inline-block"></span>Preostanek</span>
-      </div>
+      <div style="margin-top:12px;text-align:center;font-size:11px;color:var(--text3)">Neto stanje = TRR + varčevanje + Revolut − dolg na KK, ob 15. v mesecu</div>
     </div>`;
 
     window.fcSwitch=function(n){
