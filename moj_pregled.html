@@ -180,6 +180,23 @@ footer{border-top:1px solid var(--border);background:rgba(255,255,255,.02)}
 .hicon .ti{font-size:1.05em}
 .tab .ti{font-size:1.25em;vertical-align:-.2em;opacity:.95}
 
+/* ===== SLIDER (servisi) ===== */
+.slider{position:relative}
+.sl-track{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;scroll-padding-left:4px;scroll-behavior:smooth;-webkit-overflow-scrolling:touch;scrollbar-width:none;overscroll-behavior-x:contain;padding:8px 4px 16px;margin:-8px -4px -6px}
+.sl-track::-webkit-scrollbar{display:none}
+.sl-track>.card{flex:0 0 calc((100% - 24px)/3);min-width:250px;scroll-snap-align:start}
+.sl-track>.empty{flex:1}
+.sl-btn{position:absolute;top:50%;transform:translateY(-50%);z-index:3;width:40px;height:40px;border-radius:50%;border:1px solid var(--border3);background:rgba(18,22,44,.6);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);color:var(--text);cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:20px;padding:0;box-shadow:0 8px 24px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.18);transition:background .2s,box-shadow .2s,opacity .2s}
+.sl-btn.prev{left:-20px}.sl-btn.next{right:-20px}
+.sl-btn:hover{background:rgba(91,157,255,.38);box-shadow:0 8px 24px rgba(0,0,0,.45),0 0 22px rgba(91,157,255,.4),inset 0 1px 0 rgba(255,255,255,.25)}
+.sl-btn.off{opacity:.25;pointer-events:none}
+.sl-foot{display:flex;align-items:center;justify-content:center;gap:14px;margin:6px 0 1.25rem;font-size:12px;color:var(--text3);font-variant-numeric:tabular-nums}
+.sl-dots{display:flex;gap:6px;align-items:center}
+.sl-dot{width:7px;height:7px;border-radius:6px;background:rgba(255,255,255,.2);border:none;padding:0;cursor:pointer;transition:all .25s}
+.sl-dot.on{width:18px;background:var(--accent);box-shadow:0 0 8px rgba(91,157,255,.7)}
+@media(max-width:900px){.sl-track>.card{flex-basis:calc((100% - 12px)/2)}}
+@media(max-width:640px){.sl-track>.card{flex-basis:86%;min-width:0}.sl-btn{width:34px;height:34px;font-size:17px}.sl-btn.prev{left:-8px}.sl-btn.next{right:-8px}}
+
 /* MOBILE */
 @media(max-width:640px){
   nav{padding:0 1rem;height:52px}
@@ -696,7 +713,7 @@ function rVoz(){
   h+=`</div>`;
 
   // servisi
-  h+=`<div style="display:flex;align-items:center;justify-content:space-between"><div class="sub-l" style="margin:0">Servisi</div><button class="add" onclick="om('mo-svc');pvs('svc-v')">+ Dodaj</button></div><div style="margin-bottom:.5rem"></div><div class="cards">`;
+  h+=`<div style="display:flex;align-items:center;justify-content:space-between"><div class="sub-l" style="margin:0">Servisi</div><button class="add" onclick="om('mo-svc');pvs('svc-v')">+ Dodaj</button></div><div style="margin-bottom:.5rem"></div><div class="slider" id="svc-slider"><button class="sl-btn prev" onclick="slideSvc(-1)" aria-label="Prejšnji servisi"><i class="ti ti-chevron-left"></i></button><div class="sl-track" id="svc-track">`;
   [...db.services].sort((a,b)=>new Date(b.date)-new Date(a.date)).forEach(s=>{
     const v=db.vehicles.find(x=>x.id===s.vehicleId);
     const nd=s.nextDate?daysTo(s.nextDate):null;
@@ -739,7 +756,7 @@ function rVoz(){
     </div>`;
   });
   if(!db.services.length)h+=`<div class="empty">Ni servisov.</div>`;
-  h+=`</div>`;
+  h+=`</div><button class="sl-btn next" onclick="slideSvc(1)" aria-label="Naslednji servisi"><i class="ti ti-chevron-right"></i></button></div><div class="sl-foot"><span id="svc-count"></span><div class="sl-dots" id="svc-dots"></div></div>`;
 
   // servisna evidenca — tabela
   h+=`<div style="margin-top:1rem;margin-bottom:.5rem"><div class="sub-l" style="margin:0 0 .5rem">Servisna evidenca</div>`;
@@ -787,7 +804,35 @@ function rVoz(){
   });
   h+=`</div>`;
   el.innerHTML=h;
+  initSvcSlider();
 }
+
+
+/* Slider servisov */
+function svcStep(t){const c=t.querySelector('.card');return c?c.getBoundingClientRect().width+12:300}
+function slideSvc(d){const t=document.getElementById('svc-track');if(!t)return;const st=svcStep(t);const vis=Math.max(1,Math.floor(t.clientWidth/st));t.scrollBy({left:d*st*vis,behavior:'smooth'})}
+function gotoSvc(i){const t=document.getElementById('svc-track');if(!t)return;t.scrollTo({left:i*svcStep(t),behavior:'smooth'})}
+function updSvc(){
+  const t=document.getElementById('svc-track');if(!t)return;
+  const n=t.querySelectorAll('.card').length;
+  const cnt=document.getElementById('svc-count'),dots=document.getElementById('svc-dots');
+  const prev=document.querySelector('#svc-slider .prev'),next=document.querySelector('#svc-slider .next');
+  if(!n){if(cnt)cnt.textContent='';if(dots)dots.innerHTML='';if(prev)prev.style.display=next.style.display='none';return}
+  const st=svcStep(t),vis=Math.max(1,Math.floor((t.clientWidth+12)/st));
+  const first=Math.min(n-1,Math.round(t.scrollLeft/st)),last=Math.min(n,first+vis);
+  const fits=t.scrollWidth<=t.clientWidth+2;
+  prev.style.display=next.style.display=fits?'none':'';
+  prev.classList.toggle('off',t.scrollLeft<=2);
+  next.classList.toggle('off',t.scrollLeft+t.clientWidth>=t.scrollWidth-2);
+  cnt.textContent=fits?(n+(n===1?' servis':' servisi')):((first+1===last?last:(first+1)+'–'+last)+' / '+n);
+  if(!fits&&n<=14){dots.innerHTML=Array.from({length:n},(_,i)=>`<button class="sl-dot${i>=first&&i<last?' on':''}" onclick="gotoSvc(${i})" aria-label="Servis ${i+1}"></button>`).join('')}else dots.innerHTML='';
+}
+function initSvcSlider(){
+  const t=document.getElementById('svc-track');if(!t)return;
+  t.addEventListener('scroll',()=>{cancelAnimationFrame(t._raf);t._raf=requestAnimationFrame(updSvc)},{passive:true});
+  updSvc();
+}
+window.addEventListener('resize',()=>updSvc());
 
 function rStan(){
   const el=document.getElementById('s-stanovanje');
